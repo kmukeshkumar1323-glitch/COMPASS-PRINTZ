@@ -1,0 +1,44 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #0a192f;
+  --color-primary-light: #112240;
+  --color-primary-dark: #020c1b;
+  --color-secondary: #ffb800;
+  --color-secondary-light: #ffc933;
+  --color-secondary-dark: #e6a600;
+  --color-accent: #ffb800;
+}
+
+:root {
+  --primary: #0a192f;
+  --secondary: #ffb800;
+}
+
+body {
+  @apply bg-gray-50 text-gray-900;
+}
+
+.card {
+  @apply bg-white rounded-xl shadow-md hover:shadow-lg transition-shadow duration-300;
+}
+
+.btn-primary {
+  @apply px-6 py-3 bg-secondary text-primary rounded-lg font-bold hover:bg-secondary-dark transition-all duration-300 transform hover:-translate-y-1 shadow-lg shadow-secondary/20;
+}
+
+.btn-outline {
+  @apply px-6 py-3 border-2 border-secondary text-secondary rounded-lg font-bold hover:bg-secondary hover:text-primary transition-all duration-300 transform hover:-translate-y-1;
+}
+
+.nav-link {
+  @apply text-gray-300 hover:text-secondary transition-colors font-medium;
+}
+
+.nav-link-active {
+  @apply text-secondary font-bold;
+}
+
+.bg-navy-gradient {
+  background: linear-gradient(135deg, #0a192f 0%, #112240 100%);
+}
