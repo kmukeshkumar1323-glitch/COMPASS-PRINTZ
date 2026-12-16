@@ -71,10 +71,6 @@ const Footer = () => {
                 <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">Trade Name</span>
                 <span className="text-sm font-bold text-white uppercase tracking-wider">COMPASS SOLUTIONS</span>
               </div>
-              <div className="flex flex-col">
-                <span className="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1">GST Number</span>
-                <span className="text-sm font-bold text-secondary tracking-widest font-mono">33BLNPB2461H1ZD</span>
-              </div>
             </li>
           </ul>
         </div>

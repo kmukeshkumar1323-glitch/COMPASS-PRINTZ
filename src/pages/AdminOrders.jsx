@@ -263,7 +263,7 @@ const AdminOrders = () => {
     if (deliveryInfo.deliveryProvider) lines.push(`Delivery Partner: ${deliveryInfo.deliveryProvider}`);
     if (deliveryInfo.deliveryId) lines.push(`Tracking: ${deliveryInfo.deliveryId}`);
 
-    lines.push('', 'Thank you for choosing COMPASS PRINTZ!');
+    lines.push('', 'Thank you for choosing COMPASS PRINTZ!', 'GST Number: 33BLNPB2461H1ZD');
 
     const url = `https://wa.me/${number}?text=${encodeURIComponent(lines.join('\n'))}`;
     window.open(url, '_blank', 'noopener,noreferrer');
