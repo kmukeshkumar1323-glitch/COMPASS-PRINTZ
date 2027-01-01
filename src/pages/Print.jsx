@@ -34,6 +34,7 @@ const Print = () => {
   const [promoError, setPromoError] = useState('');
   const [applyingPromo, setApplyingPromo] = useState(false);
   const [appliedPromo, setAppliedPromo] = useState(null);
+  const [uploadKey, setUploadKey] = useState(0);
 
   const detectPageCount = useCallback(async (file) => {
     if (!file) {
@@ -198,6 +199,7 @@ const Print = () => {
       setFile(null);
       setAutoDetectedPages(null);
       setPages(1);
+      setUploadKey((k) => k + 1);
     } catch (err) {
       console.error("Error adding to cart: ", err);
       setError(err.message || 'Failed to add item to cart. Please try again.');
@@ -300,7 +302,7 @@ const Print = () => {
                 <div className="bg-secondary/10 p-3 rounded-2xl"><Layout className="w-8 h-8 text-secondary" /></div>
                 <span>Upload your document</span>
               </h2>
-              <FileUpload onFileSelect={handleFileSelect} />
+              <FileUpload key={uploadKey} onFileSelect={handleFileSelect} />
               {file && (
                 <div className="mt-4 flex flex-wrap items-center gap-3">
                   <p className="text-sm font-bold text-green-600 flex items-center gap-2">
