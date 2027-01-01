@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import { storage } from '../firebase';
 import { ref, getBlob } from 'firebase/storage';
-import { getAllOrders, updateOrderStatus } from '../firebaseService';
+import { getAllOrders, updateOrderStatus, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES } from '../firebaseService';
 import JSZip from 'jszip';
 
 const AdminOrders = () => {
@@ -47,6 +47,7 @@ const AdminOrders = () => {
   // Filter States
   const [filterPaperSize, setFilterPaperSize] = useState('All');
   const [filterPrintType, setFilterPrintType] = useState('All');
+  const [filterSheetType, setFilterSheetType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [filterPayment, setFilterPayment] = useState('All');
   
@@ -98,6 +99,10 @@ const AdminOrders = () => {
       result = result.filter(order => order.colorOrBW === filterPrintType);
     }
 
+    if (filterSheetType !== 'All') {
+      result = result.filter(order => (order.sheetType || 'Plain') === filterSheetType);
+    }
+
     if (filterStatus !== 'All') {
       result = result.filter(order => order.status === filterStatus);
     }
@@ -113,7 +118,7 @@ const AdminOrders = () => {
     }
 
     setFilteredOrders(result);
-  }, [orders, searchTerm, filterPaperSize, filterPrintType, filterStatus, filterPayment]);
+  }, [orders, searchTerm, filterPaperSize, filterPrintType, filterSheetType, filterStatus, filterPayment]);
 
   const displayRows = useMemo(() => {
     const seenBulkIds = new Set();
@@ -469,9 +474,9 @@ const AdminOrders = () => {
               }}
             >
               <option value="All">All Sizes</option>
-              <option value="A4">A4</option>
-              <option value="A3">A3</option>
-              <option value="A2">A2</option>
+              {SUPPORTED_PAPER_SIZES.map((size) => (
+                <option key={size} value={size}>{size}</option>
+              ))}
             </select>
           </div>
 
@@ -490,6 +495,25 @@ const AdminOrders = () => {
               <option value="All">All Types</option>
               <option value="Black & White">B/W</option>
               <option value="Color">Color</option>
+            </select>
+          </div>
+
+          <div className="relative">
+            <select
+              value={filterSheetType}
+              onChange={(e) => setFilterSheetType(e.target.value)}
+              className="appearance-none pl-6 pr-12 py-4 bg-white border border-gray-200 rounded-2xl font-black text-gray-600 hover:border-secondary hover:text-primary transition-all shadow-sm focus:outline-none cursor-pointer"
+              style={{
+                backgroundImage: `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='currentColor'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='3' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E")`,
+                backgroundRepeat: 'no-repeat',
+                backgroundPosition: 'right 1.5rem center',
+                backgroundSize: '1rem'
+              }}
+            >
+              <option value="All">All Sheets</option>
+              {SUPPORTED_SHEET_TYPES.map((sheet) => (
+                <option key={sheet} value={sheet}>{sheet}</option>
+              ))}
             </select>
           </div>
 
