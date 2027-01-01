@@ -47,8 +47,9 @@ const Navbar = ({ isAuthenticated, isAdmin, user, logout }) => {
               <>
                 <Link to="/print" className="nav-link text-gray-300 hover:text-secondary transition-colors font-medium">Print</Link>
                 <Link to="/orders" className="nav-link text-gray-300 hover:text-secondary transition-colors font-medium">Orders</Link>
-                <Link to="/cart" className="relative group p-2 hover:bg-white/5 rounded-xl transition-all">
-                  <ShoppingBag className="w-6 h-6 text-gray-300 group-hover:text-secondary transition-colors" />
+                <Link to="/cart" className="nav-link group flex items-center gap-2 text-gray-300 hover:text-secondary transition-colors font-medium">
+                  <ShoppingBag className="w-5 h-5 group-hover:text-secondary transition-colors" />
+                  <span>Cart</span>
                 </Link>
               </>
             )}
