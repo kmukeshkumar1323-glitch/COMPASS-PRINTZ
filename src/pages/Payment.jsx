@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import emailjs from '@emailjs/browser';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   CreditCard,
@@ -28,6 +29,14 @@ import {
 
 const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || 'YOUR_RAZORPAY_KEY_ID_HERE';
 
+// EmailJS keys are publishable, so they are safe in the frontend bundle.
+// The automatic admin email only runs when all three are configured.
+const EMAILJS_SERVICE_ID = import.meta.env.VITE_EMAILJS_SERVICE_ID || '';
+const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || '';
+const EMAILJS_PUBLIC_KEY = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || '';
+const ADMIN_EMAIL = 'compassprintz@gmail.com';
+const EMAIL_NOTIFICATION_CONFIGURED = !!(EMAILJS_SERVICE_ID && EMAILJS_TEMPLATE_ID && EMAILJS_PUBLIC_KEY);
+
 const Payment = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -50,7 +59,75 @@ const Payment = () => {
   const pendingOrder = state.pendingOrder || null;
   const pendingCart = state.pendingCart || null;
 
-  // The order is placed only after a successful payment.
+  // Email the admin a summary of the paid order. Returns true when the email
+  // was accepted, false when EmailJS is not configured or sending failed.
+  const sendAdminOrderEmail = async (paymentData) => {
+    if (!EMAIL_NOTIFICATION_CONFIGURED) return false;
+
+    const orderItems = orderData?.items || items || [];
+    const total = orderData?.amount || initialAmount;
+    const oid = bulkOrderId || orderId || 'N/A';
+    const customerPhone = phone || pendingCart?.phone || orderData?.phone || '';
+    const deliveryAddress = address || pendingCart?.address || orderData?.address || '';
+    const orderDate = new Date().toLocaleString('en-IN', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+    const escapeHtml = (value) =>
+      String(value ?? '').replace(
+        /[&<>"']/g,
+        (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]
+      );
+    const cellStyle = 'padding:10px 8px;border-bottom:1px solid #e5e7eb;font-size:13px;color:#374151;';
+    const itemsHtml = orderItems.length
+      ? orderItems
+          .map(
+            (item, idx) => `<tr>
+  <td style="${cellStyle}text-align:center;">${idx + 1}</td>
+  <td style="${cellStyle}">${escapeHtml(item.fileName || 'Document')}</td>
+  <td style="${cellStyle}">${escapeHtml(item.paperSize || '-')}</td>
+  <td style="${cellStyle}">${escapeHtml(item.colorOrBW || '-')}</td>
+  <td style="${cellStyle}">${escapeHtml(item.sheetType || '-')}</td>
+  <td style="${cellStyle}text-align:center;">${item.numberOfCopies || 1}</td>
+  <td style="${cellStyle}text-align:right;">&#8377;${item.price || 0}</td>
+</tr>`
+          )
+          .join('')
+      : '<tr><td colspan="7" style="padding:14px;text-align:center;font-size:13px;color:#6b7280;">No items</td></tr>';
+
+    try {
+      await emailjs.send(
+        EMAILJS_SERVICE_ID,
+        EMAILJS_TEMPLATE_ID,
+        {
+          to_email: ADMIN_EMAIL,
+          order_id: oid,
+          customer_name: user?.displayName || user?.email || 'Customer',
+          customer_email: user?.email || '',
+          customer_phone: customerPhone || 'N/A',
+          amount: Number(total || 0).toLocaleString('en-IN'),
+          payment_method: paymentData?.paymentMethod || 'Razorpay',
+          payment_status: paymentData?.paymentStatus || 'Paid',
+          txn_id: paymentData?.paymentTransactionId || 'N/A',
+          delivery_address: deliveryAddress || 'N/A',
+          items_count: orderItems.length,
+          items_html: itemsHtml,
+          order_date: orderDate
+        },
+        { publicKey: EMAILJS_PUBLIC_KEY }
+      );
+      return true;
+    } catch (err) {
+      console.error('Admin order email failed:', err);
+      return false;
+    }
+  };
+
+  // The order is placed only after a successful payment, then the admin is
+  // notified automatically by email.
   const finalizeOrder = async (uid, paymentData) => {
     if (pendingOrder) {
       await createOrder({ ...pendingOrder, uid, ...paymentData });
@@ -63,6 +140,7 @@ const Payment = () => {
     } else {
       throw new Error('No order information found to place this order');
     }
+    await sendAdminOrderEmail(paymentData);
   };
 
   useEffect(() => {
@@ -166,7 +244,6 @@ const Payment = () => {
           paymentTransactionId: `TXN-DEMO-${Date.now()}`
         };
         await finalizeOrder(user.uid, paymentData);
-        alert('Payment successful! Your order has been placed.');
         navigate('/orders');
       } catch (err) {
         console.error('Demo payment error:', err);
@@ -205,7 +282,6 @@ const Payment = () => {
               razorpaySignature: response.razorpay_signature
             };
             await finalizeOrder(user.uid, paymentData);
-            alert(`Payment successful! Transaction ID: ${response.razorpay_payment_id}`);
             navigate('/orders');
           } catch (err) {
             console.error('Payment update error:', err);
