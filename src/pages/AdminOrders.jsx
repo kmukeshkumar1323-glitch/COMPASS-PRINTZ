@@ -26,12 +26,22 @@ import {
   GripVertical,
   CreditCard,
   XCircle,
-  AlertCircle
+  AlertCircle,
+  CalendarDays,
+  RotateCcw
 } from 'lucide-react';
 import { storage } from '../firebase';
 import { ref, getBlob } from 'firebase/storage';
 import { getAllOrders, updateOrderStatus, SUPPORTED_PAPER_SIZES, SUPPORTED_SHEET_TYPES } from '../firebaseService';
 import JSZip from 'jszip';
+
+// Local (not UTC) YYYY-MM-DD key so dates line up with the calendar picker
+const toDateKey = (date) => {
+  if (!date) return '';
+  const d = date instanceof Date ? date : new Date(date);
+  if (isNaN(d.getTime())) return '';
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
 
 const AdminOrders = () => {
   const [orders, setOrders] = useState([]);
@@ -50,6 +60,22 @@ const AdminOrders = () => {
   const [filterSheetType, setFilterSheetType] = useState('All');
   const [filterStatus, setFilterStatus] = useState('All');
   const [filterPayment, setFilterPayment] = useState('All');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
+
+  const hasActiveFilters =
+    filterPaperSize !== 'All' || filterPrintType !== 'All' || filterSheetType !== 'All' ||
+    filterStatus !== 'All' || filterPayment !== 'All' || !!filterDateFrom || !!filterDateTo;
+
+  const resetFilters = () => {
+    setFilterPaperSize('All');
+    setFilterPrintType('All');
+    setFilterSheetType('All');
+    setFilterStatus('All');
+    setFilterPayment('All');
+    setFilterDateFrom('');
+    setFilterDateTo('');
+  };
   
   // Delivery Info State
   const [showDeliveryModal, setShowDeliveryModal] = useState(false);
@@ -117,8 +143,18 @@ const AdminOrders = () => {
       }
     }
 
+    if (filterDateFrom || filterDateTo) {
+      result = result.filter(order => {
+        const key = toDateKey(order.createdAt);
+        if (!key) return false;
+        if (filterDateFrom && key < filterDateFrom) return false;
+        if (filterDateTo && key > filterDateTo) return false;
+        return true;
+      });
+    }
+
     setFilteredOrders(result);
-  }, [orders, searchTerm, filterPaperSize, filterPrintType, filterSheetType, filterStatus, filterPayment]);
+  }, [orders, searchTerm, filterPaperSize, filterPrintType, filterSheetType, filterStatus, filterPayment, filterDateFrom, filterDateTo]);
 
   const displayRows = useMemo(() => {
     const seenBulkIds = new Set();
@@ -554,6 +590,35 @@ const AdminOrders = () => {
               <option value="PayLater">⏰ Pay Later</option>
             </select>
           </div>
+
+          <div className="flex items-center gap-3 px-5 py-3 bg-white border border-gray-200 rounded-2xl shadow-sm hover:border-secondary transition-all">
+            <CalendarDays className="w-5 h-5 text-gray-400 shrink-0" />
+            <input
+              type="date"
+              value={filterDateFrom}
+              onChange={(e) => setFilterDateFrom(e.target.value)}
+              title="From date"
+              className="bg-transparent font-black text-sm text-gray-600 uppercase focus:outline-none cursor-pointer"
+            />
+            <span className="text-gray-300 font-black">→</span>
+            <input
+              type="date"
+              value={filterDateTo}
+              onChange={(e) => setFilterDateTo(e.target.value)}
+              title="To date"
+              className="bg-transparent font-black text-sm text-gray-600 uppercase focus:outline-none cursor-pointer"
+            />
+          </div>
+
+          <button
+            onClick={resetFilters}
+            disabled={!hasActiveFilters}
+            title="Reset all filters"
+            className="flex items-center space-x-3 px-6 py-4 bg-white border border-gray-200 rounded-2xl font-black text-gray-500 transition-all shadow-sm enabled:hover:border-red-300 enabled:hover:text-red-500 enabled:hover:bg-red-50 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            <RotateCcw className="w-5 h-5" />
+            <span>Reset</span>
+          </button>
         </div>
       </div>
 
@@ -650,19 +715,19 @@ const AdminOrders = () => {
             <table className="w-full text-left">
               <thead className="bg-gray-50/50">
                 <tr>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">
                     <div className="flex items-center space-x-2 cursor-pointer hover:text-primary transition-colors group/head">
                       <span>Order ID</span>
                       <ArrowUpDown className="w-3 h-3 group-hover/head:scale-110" />
                     </div>
                   </th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">Customer</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">File Details</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Specs</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Status</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Payment</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-right">Amount</th>
-                  <th className="px-8 py-6 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap"></th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">Customer</th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap">File Details</th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Specs</th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Status</th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-center">Payment</th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap text-right">Amount</th>
+                  <th className="px-4 py-5 text-[10px] font-black text-gray-400 uppercase tracking-[0.2em] whitespace-nowrap"></th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
@@ -681,7 +746,7 @@ const AdminOrders = () => {
                   return (
                     <Fragment key={row.rowId}>
                       <tr className={`hover:bg-gray-50/50 transition-colors group ${isExpanded ? 'bg-gray-50/50' : ''} ${isBulk ? 'border-l-4 border-l-secondary' : ''}`}>
-                        <td className="px-8 py-8">
+                        <td className="px-4 py-6">
                           <div className="flex flex-col">
                             <div className="flex items-center gap-2 mb-1 flex-wrap">
                               <span className="text-sm font-black text-primary">{row.displayOrderId}</span>
@@ -700,13 +765,13 @@ const AdminOrders = () => {
                             )}
                           </div>
                         </td>
-                        <td className="px-8 py-8">
-                          <div className="flex items-center space-x-4">
+                        <td className="px-4 py-6">
+                          <div className="flex items-center space-x-3">
                             <div className="w-10 h-10 rounded-xl bg-primary text-secondary flex items-center justify-center font-black text-sm shadow-lg shadow-primary/10">
                               {row.userName?.charAt(0).toUpperCase() || 'U'}
                             </div>
-                            <div className="flex flex-col">
-                              <span className="text-sm font-bold text-gray-700">{row.userName || 'Unknown'}</span>
+                            <div className="flex flex-col min-w-0">
+                              <span className="text-sm font-bold text-gray-700 truncate max-w-[140px]" title={row.userName || 'Unknown'}>{row.userName || 'Unknown'}</span>
                               <Link 
                                 to={`/admin/customers?search=${row.userEmail}`}
                                 className="text-[10px] font-black text-secondary hover:text-secondary-dark uppercase tracking-widest flex items-center space-x-1"
@@ -717,7 +782,7 @@ const AdminOrders = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-8 py-8 max-w-[280px]">
+                        <td className="px-4 py-6 max-w-[180px]">
                           <div className="flex items-start space-x-3">
                             <div className="bg-gray-50 p-2 rounded-lg border border-gray-100 flex-shrink-0 mt-0.5">
                               {isBulk ? (
@@ -774,7 +839,7 @@ const AdminOrders = () => {
                               <button
                                 onClick={() => handleBulkDownload(row)}
                                 disabled={isBulkDownl}
-                                className={`flex items-center justify-center space-x-2 w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all disabled:opacity-70 disabled:cursor-not-allowed ${
+                                className={`flex items-center justify-center gap-1.5 w-full px-2 py-2 rounded-xl font-black text-[10px] uppercase tracking-wide leading-tight text-center transition-all disabled:opacity-70 disabled:cursor-not-allowed ${
                                   isBulk
                                     ? 'bg-secondary/10 text-secondary border border-secondary/20 hover:bg-secondary hover:text-primary'
                                     : 'bg-gray-50 text-gray-500 border border-gray-100 hover:bg-gray-100'
@@ -795,7 +860,7 @@ const AdminOrders = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-8 py-8">
+                        <td className="px-4 py-6">
                           <div className="flex flex-col items-center gap-1">
                             {isBulk ? (
                               <>
@@ -808,15 +873,21 @@ const AdminOrders = () => {
                               </>
                             ) : (
                               <>
-                                <span className="px-3 py-1 bg-gray-50 text-[10px] font-black text-gray-500 uppercase tracking-widest rounded-lg border border-gray-100">
-                                  {firstItem.paperSize} • {firstItem.colorOrBW} • {firstItem.sheetType || 'Plain'}
+                                <span className="px-2 py-1 bg-gray-50 text-[10px] font-black text-gray-500 uppercase tracking-wider rounded-lg border border-gray-100 whitespace-nowrap">
+                                  {firstItem.paperSize}
                                 </span>
-                                <span className="text-[10px] font-bold text-gray-400">{firstItem.numberOfCopies} Copies • {firstItem.numberOfPages} Pages</span>
+                                <span className="px-2 py-1 bg-gray-50 text-[9px] font-black text-gray-500 uppercase tracking-wider rounded-lg border border-gray-100 whitespace-nowrap">
+                                  {firstItem.colorOrBW}
+                                </span>
+                                <span className="px-2 py-1 bg-gray-50 text-[9px] font-black text-gray-500 uppercase tracking-wider rounded-lg border border-gray-100 whitespace-nowrap">
+                                  {firstItem.sheetType || 'Plain'}
+                                </span>
+                                <span className="text-[9px] font-bold text-gray-400 whitespace-nowrap">{firstItem.numberOfCopies} Copies • {firstItem.numberOfPages} Pages</span>
                               </>
                             )}
                           </div>
                         </td>
-                        <td className="px-8 py-8">
+                        <td className="px-4 py-6">
                           <div className="flex justify-center">
                             <select 
                               value={row.status === 'Mixed' ? '' : row.status}
@@ -843,7 +914,7 @@ const AdminOrders = () => {
                             </div>
                           )}
                         </td>
-                        <td className="px-8 py-8">
+                        <td className="px-4 py-6">
                           <div className="flex justify-center">
                             <div className={`inline-flex flex-col items-center gap-1.5 px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest border shadow-sm ${paymentConfig.bg} ${paymentConfig.color} ${paymentConfig.border}`}>
                               <div className="flex items-center gap-1.5">
@@ -876,7 +947,7 @@ const AdminOrders = () => {
                             </div>
                           </div>
                         </td>
-                        <td className="px-8 py-8 text-right">
+                        <td className="px-4 py-6 text-right">
                           <span className="text-lg font-black text-primary">₹{row.totalPrice?.toLocaleString('en-IN') || 0}</span>
                           {isBulk && (
                             <div className="text-[10px] font-bold text-gray-400 mt-1">
@@ -884,7 +955,7 @@ const AdminOrders = () => {
                             </div>
                           )}
                         </td>
-                        <td className="px-8 py-8 text-right">
+                        <td className="px-4 py-6 text-right">
                           <button 
                             onClick={() => setExpandedRow(isExpanded ? null : row.rowId)}
                             className={`flex items-center space-x-2 px-4 py-2 rounded-xl font-black text-[10px] uppercase tracking-widest transition-all ${
@@ -900,7 +971,7 @@ const AdminOrders = () => {
                       </tr>
                       {isExpanded && (
                         <tr>
-                          <td colSpan="8" className="px-8 py-10 bg-gray-50/50 border-t border-gray-100">
+                          <td colSpan="8" className="px-6 py-8 bg-gray-50/50 border-t border-gray-100">
                             <div className="space-y-10 animate-in fade-in slide-in-from-top-4 duration-300">
                               {/* Customer Info + Summary Top Row */}
                               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-10">

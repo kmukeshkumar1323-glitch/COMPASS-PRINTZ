@@ -9,9 +9,17 @@ import {
   ArrowDownRight,
   FileText,
   Calendar,
+  FileDown,
   Loader2
 } from 'lucide-react';
 import { getAllOrders } from '../firebaseService';
+
+// Wraps a value so it survives CSV escaping (quotes, commas, newlines)
+const csvCell = (value) => {
+  if (value === null || value === undefined) return '';
+  const str = String(value).replace(/"/g, '""');
+  return /[",\n\r]/.test(str) ? `"${str}"` : str;
+};
 
 const AdminDashboard = () => {
   const [orders, setOrders] = useState([]);
@@ -31,6 +39,58 @@ const AdminDashboard = () => {
   useEffect(() => {
     fetchStats();
   }, []);
+
+  const exportReport = () => {
+    const headers = [
+      'Order ID', 'Order Type', 'Bulk Order ID', 'Order Date', 'Customer Name', 'Customer Email',
+      'Phone', 'Delivery Address', 'File Name', 'File URL', 'Paper Size', 'Sheet Type', 'Print Type',
+      'Pages', 'Copies', 'Total Units', 'Amount (INR)', 'Order Status', 'Progress (%)',
+      'Payment Status', 'Payment Method', 'Payment Transaction ID', 'Razorpay Order ID',
+      'Delivery Partner', 'Tracking ID', 'User ID'
+    ];
+
+    // One row per order — bulk/cart orders list each sub-order separately
+    const rows = orders.map((o) => [
+      o.orderId || o.id || '',
+      o.bulkOrderId ? 'Cart Bundle' : 'Single',
+      o.bulkOrderId || '',
+      o.createdAt ? new Date(o.createdAt).toLocaleString('en-IN') : '',
+      o.userName || 'Unknown',
+      o.userEmail || '',
+      o.phone || '',
+      o.address || '',
+      o.fileName || '',
+      o.fileURL || '',
+      o.paperSize || '',
+      o.sheetType || 'Plain',
+      o.colorOrBW || '',
+      o.numberOfPages ?? '',
+      o.numberOfCopies ?? '',
+      (parseInt(o.numberOfPages, 10) || 0) * (parseInt(o.numberOfCopies, 10) || 0),
+      o.price ?? 0,
+      o.status || '',
+      o.progress ?? 0,
+      o.paymentStatus || 'Pending',
+      o.paymentMethod || 'Not paid',
+      o.paymentTransactionId || '',
+      o.razorpayOrderId || '',
+      o.deliveryProvider || '',
+      o.deliveryId || '',
+      o.userId || ''
+    ]);
+
+    const csv = [headers, ...rows].map((row) => row.map(csvCell).join(',')).join('\r\n');
+    // BOM keeps ₹ and non-ASCII characters intact when opened in Excel
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `compass-printz-orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   const stats = [
     { 
@@ -99,16 +159,30 @@ const AdminDashboard = () => {
           <h1 className="text-4xl font-black text-primary tracking-tight">Dashboard Overview</h1>
           <p className="text-lg text-gray-500 font-medium">Real-time statistics and activities at COMPASS PRINTZ.</p>
         </div>
-        <div className="flex items-center space-x-3 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
-          <Calendar className="w-5 h-5 text-gray-400 ml-2" />
-          <span className="font-black text-primary text-sm uppercase tracking-widest px-2 pr-4 border-r border-gray-100">{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
-          <button 
-            onClick={fetchStats}
-            className="px-4 py-2 bg-primary text-secondary text-xs font-black rounded-xl hover:bg-primary-light transition-all flex items-center space-x-2"
-          >
-            <Loader2 className="w-4 h-4" />
-            <span>REFRESH</span>
-          </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
+            <button
+              onClick={exportReport}
+              disabled={loading || orders.length === 0}
+              title="Download every order with full details as a CSV"
+              className="px-4 py-2 bg-secondary text-primary text-xs font-black rounded-xl hover:brightness-95 transition-all flex items-center space-x-2 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <FileDown className="w-4 h-4" />
+              <span>EXPORT REPORT</span>
+            </button>
+          </div>
+
+          <div className="flex items-center space-x-3 bg-white p-2 rounded-2xl border border-gray-100 shadow-sm">
+            <Calendar className="w-5 h-5 text-gray-400 ml-2" />
+            <span className="font-black text-primary text-sm uppercase tracking-widest px-2 pr-4 border-r border-gray-100">{new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</span>
+            <button 
+              onClick={fetchStats}
+              className="px-4 py-2 bg-primary text-secondary text-xs font-black rounded-xl hover:bg-primary-light transition-all flex items-center space-x-2"
+            >
+              <Loader2 className="w-4 h-4" />
+              <span>REFRESH</span>
+            </button>
+          </div>
         </div>
       </div>
 
