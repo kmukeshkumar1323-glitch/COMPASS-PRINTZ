@@ -1,9 +1,24 @@
-import { Upload, X, FileText, CheckCircle } from 'lucide-react';
+import { Upload, X, FileText, CheckCircle, AlertCircle } from 'lucide-react';
 import { useState } from 'react';
+
+const MAX_FILE_SIZE_MB = 25;
+const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
 
 const FileUpload = ({ onFileSelect }) => {
   const [dragActive, setDragActive] = useState(false);
   const [file, setFile] = useState(null);
+  const [error, setError] = useState('');
+
+  const selectFile = (selectedFile) => {
+    if (selectedFile.size > MAX_FILE_SIZE_BYTES) {
+      setFile(null);
+      setError(`File is too large. Maximum size is ${MAX_FILE_SIZE_MB}MB.`);
+      return;
+    }
+    setError('');
+    setFile(selectedFile);
+    onFileSelect(selectedFile);
+  };
 
   const handleDrag = (e) => {
     e.preventDefault();
@@ -20,23 +35,21 @@ const FileUpload = ({ onFileSelect }) => {
     e.stopPropagation();
     setDragActive(false);
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
-      const droppedFile = e.dataTransfer.files[0];
-      setFile(droppedFile);
-      onFileSelect(droppedFile);
+      selectFile(e.dataTransfer.files[0]);
     }
   };
 
   const handleChange = (e) => {
     e.preventDefault();
     if (e.target.files && e.target.files[0]) {
-      const selectedFile = e.target.files[0];
-      setFile(selectedFile);
-      onFileSelect(selectedFile);
+      selectFile(e.target.files[0]);
     }
+    e.target.value = '';
   };
 
   const removeFile = () => {
     setFile(null);
+    setError('');
     onFileSelect(null);
   };
 
@@ -64,7 +77,7 @@ const FileUpload = ({ onFileSelect }) => {
           <h3 className="text-2xl font-black text-primary mb-2 tracking-tight">Drag & Drop your file</h3>
           <p className="text-gray-400 font-bold uppercase tracking-widest text-xs mb-6">or click to browse from computer</p>
           <div className="px-6 py-2 bg-white rounded-full border border-gray-100 text-xs font-black text-gray-400 uppercase tracking-widest shadow-sm">
-            PDF, DOCX, PNG, JPG (Max 10MB)
+            PDF, DOCX, PNG, JPG (Max {MAX_FILE_SIZE_MB}MB)
           </div>
         </div>
       ) : (
@@ -94,6 +107,12 @@ const FileUpload = ({ onFileSelect }) => {
               <X className="w-6 h-6" />
             </button>
           </div>
+        </div>
+      )}
+      {error && (
+        <div className="mt-4 p-4 bg-red-50 border border-red-200 rounded-2xl text-red-600 font-bold text-sm text-center flex items-center justify-center gap-2">
+          <AlertCircle className="w-5 h-5 shrink-0" />
+          <span>{error}</span>
         </div>
       )}
     </div>
